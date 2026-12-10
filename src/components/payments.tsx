@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Check } from "lucide-react";
 import { Button } from "./ui/button";
-import { api } from "./action-form";
+import { api, ActionButton } from "./action-form";
 import type { Domain, Order } from "@/lib/types";
 declare global {
   interface Window {
@@ -12,18 +13,20 @@ declare global {
 }
 export function Payments({
   domains,
+  enrolledIds,
   started,
   orders,
   sandbox,
   initial,
 }: {
   domains: Domain[];
+  enrolledIds: string[];
   started: string[];
   orders: Order[];
   sandbox: boolean;
   initial?: string;
 }) {
-  const [domain, setDomain] = useState(
+  const [choice, setDomain] = useState(
       initial && domains.some((d) => d.id === initial)
         ? initial
         : domains[0]?.id || "",
@@ -31,6 +34,10 @@ export function Payments({
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
   const router = useRouter();
+  const domain = domains.some((d) => d.id === choice)
+    ? choice
+    : domains[0]?.id || "";
+  const enrolled = enrolledIds.includes(domain);
   async function pay(product: Order["product"]) {
     setBusy(product);
     setError("");
@@ -89,7 +96,7 @@ export function Payments({
   return (
     <>
       <label className="domain-select">
-        Enrolled domain
+        Choose a domain
         <select value={domain} onChange={(e) => setDomain(e.target.value)}>
           {domains.map((d) => (
             <option key={d.id} value={d.id}>
@@ -100,8 +107,23 @@ export function Payments({
       </label>
       {!domains.length ? (
         <div className="notice">
-          Enroll in a domain to see available document purchases.
+          No domains are published yet. Please contact support for availability.
+          <Link href="/dashboard/support"> Contact support</Link>
         </div>
+      ) : null}
+      {domain && !enrolled ? (
+        <section className="panel spaced" aria-label="Enrollment required">
+          <h2>Enroll before purchasing documents</h2>
+          <p>
+            Enrollment is free. Enroll in{" "}
+            {domains.find((d) => d.id === domain)?.name} to unlock its document
+            checkout. Documents are issued only after passing and verified
+            payment.
+          </p>
+          <ActionButton body={{ action: "enroll", domainId: domain }}>
+            Enroll in this domain for free
+          </ActionButton>
+        </section>
       ) : null}
       <div className="three-grid price-cards">
         {(["certificate", "bundle", "letter"] as const).map((product) => (
@@ -147,12 +169,17 @@ export function Payments({
                 <Check size={17} /> Free performance report
               </li>
             </ul>
-            <Button disabled={!domain || !!busy} onClick={() => pay(product)}>
+            <Button
+              disabled={!domain || !enrolled || !!busy}
+              onClick={() => pay(product)}
+            >
               {busy === product
                 ? "Preparing checkout…"
-                : sandbox
-                  ? "Simulate sandbox purchase"
-                  : "Continue to secure checkout"}
+                : !enrolled
+                  ? "Enroll above to unlock checkout"
+                  : sandbox
+                    ? "Simulate sandbox purchase"
+                    : "Continue to secure checkout"}
             </Button>
           </div>
         ))}

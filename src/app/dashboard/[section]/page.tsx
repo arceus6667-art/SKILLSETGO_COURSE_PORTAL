@@ -206,7 +206,8 @@ export default async function Page({
       ) : null}
       {section === "payments" ? (
         <Payments
-          domains={enrolled}
+          domains={data.domains}
+          enrolledIds={data.enrollments.map((e) => e.domainId)}
           started={[...new Set(data.attempts.map((a) => a.domainId))]}
           orders={data.orders}
           sandbox={sandbox}

@@ -55,7 +55,25 @@ const check = (s) => {
 try {
   assert.match(await (await fetch(base)).text(), /LOCAL PREVIEW/);
   const a = await login("Workflow Test Learner");
+  const paymentPage = () =>
+    fetch(base + "/dashboard/payments?domain=python", {
+      headers: { Cookie: a },
+    }).then((r) => r.text());
+  assert.match(await paymentPage(), /Enroll in this domain for free/);
+  const blockedOrder = await post({
+    action: "order",
+    domainId: "python",
+    product: "bundle",
+  });
+  assert.notEqual(blockedOrder.status, 200);
+  assert.match(blockedOrder.data.error, /Enroll first/);
   await ok({ action: "enroll", domainId: "python" });
+  const enrolledPage = await paymentPage();
+  assert.doesNotMatch(enrolledPage, /Enroll in this domain for free/);
+  assert.match(enrolledPage, /Simulate sandbox purchase/);
+  check(
+    "Payment page provides free enrollment and unlocks checkout after enrollment",
+  );
   await ok({ action: "enroll", domainId: "python" });
   assert.equal(
     (await state()).enrollments.filter((e) => e.userId === created[0]).length,
